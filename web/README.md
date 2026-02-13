@@ -11,7 +11,7 @@ From the root directory, run:
 docker-compose up
 ```
 
-Access the UI at `http://localhost`.
+Access the UI at `http://localhost:3000` (or `http://127.0.0.1:3000`).
 
 ## Key Files
 - `index.html`, `main.js`, `styles.css`: The frontend source files.

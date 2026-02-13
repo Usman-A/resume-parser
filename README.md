@@ -4,9 +4,17 @@ ___
 
 This repository contains my submission for the **Resume Parser** take-home assessment. It is broken down into two main components: the [**`/backend`**](./backend), which is the actual parser as defined in the assignment spec, and [**`/web`**](./web), which is a web application to facilitate easy use of the parser.
 
+## AI Usage Disclosure
+
+Per the take-home guidelines, AI tools were used during development as an assistive tool (mainly for speeding up scaffolding and some unit test generation). The architecture, implementation decisions, debugging, refactoring, and final validation were driven and completed by me.
+
 ## Running the Project
 
-The entire stack can be spun up using `docker compose up`. This opens a web server and an API that you can access on your localhost.
+The entire stack can be spun up using `docker compose up`.
+
+When running with Docker Compose:
+- Web UI: `http://localhost:3000` (or `http://127.0.0.1:3000`)
+- API: `http://localhost:8000` (or `http://127.0.0.1:8000`)
 
 To run the backend only, there is a [**`Dockerfile`**](./backend/Dockerfile) within the [**`/backend`**](./backend) directory.
 

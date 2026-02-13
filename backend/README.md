@@ -23,6 +23,11 @@ The backend is built with accessibility and flexibility in mind:
 Create a `.env` file in this directory with your Google API Key:
 ```env
 GEMINI_API_KEY=your_api_key_here
+GEMINI_MODEL=gemini-2.5-flash-lite
+GEMINI_MAX_INPUT_CHARS=4000
+GEMINI_COOLDOWN_SECONDS_ON_429=120
+ENV=development
+PORT=8000
 ```
 
 ### 2. Install Dependencies
@@ -33,19 +38,39 @@ uv sync
 
 ## Usage
 
+Recommended: run the full app stack (backend + web) with the root Docker Compose file:
+```bash
+docker compose -f ../docker-compose.yml up --build
+```
+
 ### Command Line Interface (CLI)
 To quickly parse a resume from your terminal and get a JSON output:
 ```bash
-# Syntax: uv run python -m resume_parser.entrypoints.cli parse resume <file_path>
-uv run python -m resume_parser.entrypoints.cli parse resume ../inputs/resume.pdf
+# Syntax: uv run python -m resume_parser.entrypoints.cli parse <file_path>
+uv run python -m resume_parser.entrypoints.cli parse ../inputs/resume.pdf
+```
+
+You can also use the unified backend entrypoint:
+```bash
+uv run python -m resume_parser.main parse ../inputs/resume.pdf
 ```
 
 ### Web API
 To start the Flask server for application integration or web access:
 ```bash
-uv run python -m resume_parser.entrypoints.api
+uv run python -m resume_parser.main --api
 ```
 The API will be available at `http://localhost:8000`.
+
+### API Endpoints
+- `GET /health` -> `{"ok": true}`
+- `POST /parse` (multipart upload, form field name: `file`)
+- Supported upload types: `.pdf`, `.doc`, `.docx`
+
+Example:
+```bash
+curl -X POST http://localhost:8000/parse -F "file=@../inputs/resume.pdf"
+```
 
 ## Quality Control
 Run these commands to ensure code quality:
@@ -59,3 +84,15 @@ uv run mypy src tests
 # Running Tests
 uv run pytest
 ```
+
+For coverage:
+```bash
+uv run pytest --cov=src/resume_parser --cov-report=term-missing --cov-report=html
+```
+
+## Future Improvement
+We can add an abstraction around the LLM provider with an abstract class such as `LLM`
+that exposes a method like `prompt(...)`.
+
+That would let `SkillsExtractor` depend on the interface instead of a specific SDK, so we
+can switch implementations (Gemini/OpenAI/local model) with minimal code changes.
