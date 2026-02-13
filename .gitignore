@@ -1,0 +1,76 @@
+# OS Specific
+.DS_Store
+.DS_Store?
+._*
+ehthumbs.db
+Thumbs.db
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*.code-workspace
+
+# Python
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+**/*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments
+.venv/
+venv/
+ENV/
+**/venv/
+**/.venv/
+
+# Tools & Caches
+**/.mypy_cache/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.coverage
+**/.coverage.*
+coverage.xml
+**/.cache
+**/htmlcov/
+.nox/
+.tox/
+.hypothesis/
+.ipynb_checkpoints/
+*.log
+
+# Environment Variables
+.env
+.envrc
+.env.local
+.env.*.local
+!.env.example
+
+# Local secrets
+*.pem
+*.key
+
+# Data
+# Optional: Uncomment if you want to prevent committing resumes
+# inputs/*.pdf
+# inputs/*.doc
+# inputs/*.docx

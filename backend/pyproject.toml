@@ -1,0 +1,76 @@
+[project]
+name = "resume-parser"
+version = "1.0.0"
+description = "Usman Asad's Policy Reporter Take-Home Assessment submission"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "en-core-web-trf",
+    "flask>=3.1.2",
+    "langchain>=1.2.10",
+    "langchain-google-genai>=4.2.0",
+    "loguru>=0.7.3",
+    "mypy>=1.19.1",
+    "pydantic>=2.10.0",
+    "pymupdf>=1.27.1",
+    "pypdf>=6.7.0",
+    "pytest>=9.0.2",
+    "pytest-cov>=7.0.0",
+    "python-docx>=1.2.0",
+    "python-dotenv>=1.2.1",
+    "spacy>=3.8.11",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.17.1",
+    "pylint>=4.0.4",
+    "pytest>=9.0.2",
+    "pytest-mock>=3.15.1",
+    "ruff>=0.15.0",
+]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["resume_parser*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "D", "ANN", "PT"]
+ignore = ["D100", "D104"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+pretty = true
+show_error_codes = true
+files = ["src", "tests"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+check_untyped_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-v --strict-markers"
+filterwarnings = [
+    "ignore:builtin type SwigPyPacked has no __module__ attribute:DeprecationWarning",
+    "ignore:builtin type SwigPyObject has no __module__ attribute:DeprecationWarning",
+    "ignore:builtin type swigvarlink has no __module__ attribute:DeprecationWarning",
+]
+
+[tool.uv.sources]
+en-core-web-trf = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_trf-3.8.0/en_core_web_trf-3.8.0-py3-none-any.whl" }

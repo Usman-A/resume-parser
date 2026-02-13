@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Resume Parser</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h1>Resume Parser</h1>
+      <p class="subtitle">Upload a PDF, DOC, or DOCX file and parse it.</p>
+
+      <form id="parse-form" class="card">
+        <label for="resume-file">Resume file</label>
+        <input
+          id="resume-file"
+          name="file"
+          type="file"
+          accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          required
+        />
+        <button id="parse-btn" type="submit">Parse</button>
+      </form>
+
+      <section class="card">
+        <h2>Result</h2>
+        <p id="status" class="status"></p>
+        <pre id="output" class="output">{}</pre>
+      </section>
+    </main>
+    <script src="./main.js"></script>
+  </body>
+</html>
