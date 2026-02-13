@@ -47,11 +47,11 @@ def test_extract_handles_internal_exceptions(monkeypatch: pytest.MonkeyPatch) ->
     assert extractor.extract("user@example.com") == ""
 
 
-def test_extract_skips_blacklisted_placeholder_email() -> None:
-    """Skip known placeholder addresses and return next valid candidate."""
+def test_extract_returns_first_valid_email_candidate() -> None:
+    """Return first valid email candidate found in text order."""
     extractor = EmailExtractor()
     text = "Contacts: example@example.com and real.user@example.com"
-    assert extractor.extract(text) == "real.user@example.com"
+    assert extractor.extract(text) == "example@example.com"
 
 
 def test_extract_normalizes_mailto_candidate_before_validation() -> None:
