@@ -48,6 +48,52 @@ class FakeParagraph:
         return self._value
 
 
+class FakeCell:
+    """Fake DOCX table cell."""
+
+    def __init__(self, text: str) -> None:
+        """Store cell text."""
+        self.text = text
+
+
+class FakeRow:
+    """Fake DOCX table row."""
+
+    def __init__(self, cells: list[FakeCell]) -> None:
+        """Store row cells."""
+        self.cells = cells
+
+
+class FakeTable:
+    """Fake DOCX table."""
+
+    def __init__(self, rows: list[FakeRow]) -> None:
+        """Store table rows."""
+        self.rows = rows
+
+
+class FakeHeaderFooter:
+    """Fake DOCX header/footer container."""
+
+    def __init__(
+        self,
+        paragraphs: list[FakeParagraph],
+        rels: Mapping[str, object] | None = None,
+    ) -> None:
+        """Store container paragraphs."""
+        self.paragraphs = paragraphs
+        self.part = SimpleNamespace(rels=dict(rels or {}))
+
+
+class FakeSection:
+    """Fake DOCX section with header/footer."""
+
+    def __init__(self, header: FakeHeaderFooter, footer: FakeHeaderFooter) -> None:
+        """Store section header and footer."""
+        self.header = header
+        self.footer = footer
+
+
 class FakeDocument:
     """Fake document object returned by python-docx."""
 
@@ -55,9 +101,13 @@ class FakeDocument:
         self,
         paragraphs: list[FakeParagraph],
         rels: Mapping[str, object] | None = None,
+        tables: list[FakeTable] | None = None,
+        sections: list[FakeSection] | None = None,
     ) -> None:
         """Store fake paragraphs and relationship map."""
         self.paragraphs = paragraphs
+        self.tables = tables or []
+        self.sections = sections or []
         self.part = SimpleNamespace(rels=dict(rels or {}))
 
 
@@ -181,6 +231,67 @@ def test_get_text_docx_appends_mailto_links(
     )
 
     assert parser.get_text(docx_path) == "Candidate Name\nmailto:person@example.com"
+
+
+def test_get_text_docx_includes_table_and_header_footer_text(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Include text from DOCX tables, headers, and footers."""
+    parser, _ = _build_parser_with_fake_logger(monkeypatch)
+
+    docx_path = tmp_path / "resume.docx"
+    docx_path.write_bytes(b"docx")
+
+    fake_document = FakeDocument(
+        paragraphs=[FakeParagraph("Body Name")],
+        tables=[FakeTable(rows=[FakeRow(cells=[FakeCell("Table Name")])])],
+        sections=[
+            FakeSection(
+                header=FakeHeaderFooter([FakeParagraph("Header Name")]),
+                footer=FakeHeaderFooter([FakeParagraph("Footer Name")]),
+            )
+        ],
+    )
+    monkeypatch.setattr(
+        "resume_parser.infrastructure.parsers.word_parser.Document",
+        lambda _path: fake_document,
+    )
+
+    assert parser.get_text(docx_path) == "Body Name\nTable Name\nHeader Name\nFooter Name"
+
+
+def test_get_text_docx_collects_mailto_links_from_header_relationships(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Include header/footer hyperlink mailto targets in parsed output."""
+    parser, _ = _build_parser_with_fake_logger(monkeypatch)
+
+    docx_path = tmp_path / "resume.docx"
+    docx_path.write_bytes(b"docx")
+
+    header_rels = {
+        "rIdHeader1": FakeRelationship(
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+            "mailto:header.person%40example.com",
+        )
+    }
+    fake_document = FakeDocument(
+        paragraphs=[FakeParagraph("Candidate")],
+        sections=[
+            FakeSection(
+                header=FakeHeaderFooter([FakeParagraph("Email")], rels=header_rels),
+                footer=FakeHeaderFooter([FakeParagraph("")]),
+            )
+        ],
+    )
+    monkeypatch.setattr(
+        "resume_parser.infrastructure.parsers.word_parser.Document",
+        lambda _path: fake_document,
+    )
+
+    assert parser.get_text(docx_path) == "Candidate\nEmail\nmailto:header.person@example.com"
 
 
 def test_get_text_doc_raises_when_antiword_missing(

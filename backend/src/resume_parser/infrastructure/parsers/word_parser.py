@@ -55,6 +55,20 @@ class WordParser(FileParser):
                     self._logger.warning(
                         f"Failed to read paragraph {index + 1} from {path.name}: {exc}"
                     )
+            table_lines = self._extract_table_text_docx(document)
+            if table_lines:
+                paragraphs.extend(table_lines)
+                self._logger.debug(
+                    f"Found {len(table_lines)} non-empty table lines in DOCX: {path.name}"
+                )
+            header_footer_lines = self._extract_header_footer_text_docx(document)
+            if header_footer_lines:
+                paragraphs.extend(header_footer_lines)
+                self._logger.debug(
+                    "Found "
+                    f"{len(header_footer_lines)} non-empty header/footer lines in DOCX: "
+                    f"{path.name}"
+                )
             mailto_links = self._extract_mailto_links_docx(document)
             if mailto_links:
                 paragraphs.extend(mailto_links)
@@ -104,16 +118,68 @@ class WordParser(FileParser):
     def _extract_mailto_links_docx(self, document: object) -> list[str]:
         """Extract `mailto:` links from DOCX hyperlink relationships."""
         links: list[str] = []
+        seen: set[str] = set()
         try:
-            part = getattr(document, "part", None)
-            rels = getattr(part, "rels", None)
-            if rels is None:
-                return links
-            for rel in rels.values():
-                reltype = str(getattr(rel, "reltype", ""))
-                target_ref = str(getattr(rel, "target_ref", "")).strip()
-                if reltype.endswith("/hyperlink") and target_ref.lower().startswith("mailto:"):
-                    links.append(unquote(target_ref))
+            parts: list[object] = []
+            main_part = getattr(document, "part", None)
+            if main_part is not None:
+                parts.append(main_part)
+
+            for section in getattr(document, "sections", []):
+                for container_name in ("header", "footer"):
+                    container = getattr(section, container_name, None)
+                    part = getattr(container, "part", None)
+                    if part is not None:
+                        parts.append(part)
+
+            for part in parts:
+                rels = getattr(part, "rels", None)
+                if rels is None:
+                    continue
+                for rel in rels.values():
+                    reltype = str(getattr(rel, "reltype", ""))
+                    target_ref = str(getattr(rel, "target_ref", "")).strip()
+                    if not (
+                        reltype.endswith("/hyperlink")
+                        and target_ref.lower().startswith("mailto:")
+                    ):
+                        continue
+                    normalized = unquote(target_ref)
+                    if normalized in seen:
+                        continue
+                    seen.add(normalized)
+                    links.append(normalized)
         except Exception as exc:
             self._logger.warning(f"Failed to read DOCX links: {exc}")
         return links
+
+    def _extract_table_text_docx(self, document: object) -> list[str]:
+        """Extract non-empty text from DOCX table cells."""
+        lines: list[str] = []
+        try:
+            for table in getattr(document, "tables", []):
+                for row in getattr(table, "rows", []):
+                    for cell in getattr(row, "cells", []):
+                        text = " ".join(str(getattr(cell, "text", "")).split()).strip()
+                        if text:
+                            lines.append(text)
+        except Exception as exc:
+            self._logger.warning(f"Failed to read DOCX tables: {exc}")
+        return lines
+
+    def _extract_header_footer_text_docx(self, document: object) -> list[str]:
+        """Extract non-empty text from DOCX headers and footers."""
+        lines: list[str] = []
+        try:
+            for section in getattr(document, "sections", []):
+                for container_name in ("header", "footer"):
+                    container = getattr(section, container_name, None)
+                    if container is None:
+                        continue
+                    for paragraph in getattr(container, "paragraphs", []):
+                        text = " ".join(str(getattr(paragraph, "text", "")).split()).strip()
+                        if text:
+                            lines.append(text)
+        except Exception as exc:
+            self._logger.warning(f"Failed to read DOCX headers/footers: {exc}")
+        return lines

@@ -50,7 +50,7 @@ def test_extract_returns_empty_when_top_section_is_empty(monkeypatch: pytest.Mon
 
 
 def test_extract_returns_empty_when_model_is_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Use heuristic fallback when model loader is unavailable."""
+    """Use simple fallback when model loader is unavailable."""
     extractor = NameExtractor()
     monkeypatch.setattr(extractor, "_load_model", lambda: None)
     assert extractor.extract("John Doe\nSome text") == "John Doe"
@@ -96,7 +96,7 @@ def test_extract_returns_empty_when_model_inference_raises(monkeypatch: pytest.M
 def test_extract_uses_heuristic_fallback_when_model_misses(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Use top-line heuristic when no PERSON entity is found."""
+    """Use fallback when no PERSON entity is found."""
     extractor = NameExtractor()
     fake_model = FakeModel([FakeEntity("ORG", "Acme"), FakeEntity("GPE", "Boston")])
     monkeypatch.setattr(extractor, "_load_model", lambda: fake_model)
@@ -106,7 +106,7 @@ def test_extract_uses_heuristic_fallback_when_model_misses(
 
 
 def test_extract_heuristic_skips_noise_header(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Skip noise lines like 'Resume' and use next valid name line."""
+    """Skip noise header line and use next plausible line."""
     extractor = NameExtractor()
     fake_model = FakeModel([FakeEntity("ORG", "Acme")])
     monkeypatch.setattr(extractor, "_load_model", lambda: fake_model)
@@ -174,31 +174,41 @@ def test_extract_with_heuristic_returns_empty_for_invalid_lines() -> None:
     assert extractor._extract_with_heuristic(sample) == ""
 
 
-def test_extract_with_heuristic_rejects_blocked_terms() -> None:
-    """Reject candidate lines made of blocked resume-section words."""
+def test_extract_with_heuristic_skips_contact_lines() -> None:
+    """Skip obvious contact lines and continue scanning."""
     extractor = NameExtractor()
-    sample = "Skills Summary\nExperience Section"
-    assert extractor._extract_with_heuristic(sample) == ""
-
-
-def test_extract_with_heuristic_rejects_digit_words(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Cover digit-guard branch in heuristic filtering."""
-    extractor = NameExtractor()
-    monkeypatch.setattr(
-        "resume_parser.infrastructure.extractors.name_extractor.re.findall",
-        lambda _pattern, _line: ["John2", "Doe"],
+    sample = "\n".join(
+        [
+            "linkedin.com/in/jane",
+            "jane@example.com",
+            "Jane Doe",
+        ]
     )
-    assert extractor._extract_with_heuristic("John Doe") == ""
+    assert extractor._extract_with_heuristic(sample) == "Jane Doe"
 
 
-def test_extract_with_heuristic_rejects_dot_words(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Cover dotted-token guard branch in heuristic filtering."""
+def test_extract_with_heuristic_skips_github_line() -> None:
+    """Skip github URL lines and return next valid name line."""
     extractor = NameExtractor()
-    monkeypatch.setattr(
-        "resume_parser.infrastructure.extractors.name_extractor.re.findall",
-        lambda _pattern, _line: ["John.D", "Doe"],
+    sample = "\n".join(
+        [
+            "github.com/jane-doe",
+            "Jane Doe",
+        ]
     )
-    assert extractor._extract_with_heuristic("John Doe") == ""
+    assert extractor._extract_with_heuristic(sample) == "Jane Doe"
+
+
+def test_extract_with_heuristic_skips_section_heading_line() -> None:
+    """Skip section-heading text such as 'Highlights of Qualifications'."""
+    extractor = NameExtractor()
+    sample = "\n".join(
+        [
+            "Highlights of Qualifications",
+            "Jane Doe",
+        ]
+    )
+    assert extractor._extract_with_heuristic(sample) == "Jane Doe"
 
 
 def test_clean_candidate_line_splits_on_separator() -> None:
