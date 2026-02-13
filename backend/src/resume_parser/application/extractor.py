@@ -40,6 +40,7 @@ class ResumeExtractor:
         if not text.strip():
             self._logger.warning("Received empty resume text for extraction")
             return ResumeData(name="", email="", skills=[])
+        self._logger.debug(f"Starting extraction on text length: {len(text)} chars")
 
         normalizers: dict[str, Callable[[object | None], object]] = {
             "name": self._normalize_string,
@@ -49,7 +50,13 @@ class ResumeExtractor:
         extracted: dict[str, object] = {}
         for field_name in self._REQUIRED_FIELDS:
             raw_value = self._extract_field(text, field_name)
+            raw_type = type(raw_value).__name__ if raw_value is not None else "NoneType"
+            self._logger.debug(f"Field '{field_name}' raw extractor output type: {raw_type}")
             extracted[field_name] = normalizers[field_name](raw_value)
+            normalized_type = type(extracted[field_name]).__name__
+            self._logger.debug(
+                f"Field '{field_name}' normalized output type: {normalized_type}"
+            )
 
         name = str(extracted["name"])
         email = str(extracted["email"])
@@ -65,6 +72,12 @@ class ResumeExtractor:
         if len(skills) == 0:
             self._logger.warning("Skills extraction returned empty value")
 
+        self._logger.debug(
+            "Extraction summary: "
+            f"name_present={bool(name)}, "
+            f"email_present={bool(email)}, "
+            f"skills_count={len(skills)}"
+        )
         return ResumeData(name=name, email=email, skills=skills)
 
     def extract_field(self, text: str, field_name: str) -> object | None:
@@ -109,4 +122,5 @@ class ResumeExtractor:
             return []
 
         normalized_skills = [str(skill).strip() for skill in value if str(skill).strip()]
+        self._logger.debug(f"Normalized skills count: {len(normalized_skills)}")
         return normalized_skills

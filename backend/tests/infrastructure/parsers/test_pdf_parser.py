@@ -29,6 +29,9 @@ class FakeLogger:
         """Record exception messages."""
         self.exception_messages.append(message)
 
+    def debug(self, _message: str) -> None:
+        """Ignore debug messages in tests."""
+
 
 class FakePage:
     """Fake PDF page that can return text or raise."""
@@ -74,6 +77,10 @@ class FakeDocument:
     def __iter__(self) -> Iterator[FakePage]:
         """Iterate fake pages in insertion order."""
         return iter(self._pages)
+
+    def __len__(self) -> int:
+        """Return number of fake pages."""
+        return len(self._pages)
 
 
 def _build_parser_with_fake_logger(monkeypatch: pytest.MonkeyPatch) -> tuple[PDFParser, FakeLogger]:

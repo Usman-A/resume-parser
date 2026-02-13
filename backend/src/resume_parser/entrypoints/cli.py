@@ -9,9 +9,7 @@ from resume_parser.utils.logging import get_logger, setup_logging
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    """
-    Creates a basic cli command parser with information about the tool and some help info about the parse command
-    """
+    """Create CLI parser with command help and extraction summary."""
     parser = argparse.ArgumentParser(
         prog="resume-parser",
         description=(
@@ -35,8 +33,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     setup_logging()
     logger = get_logger(__name__)
     args = _build_parser().parse_args(list(argv) if argv is not None else None)
+    logger.debug(f"CLI parsed command args: command={args.command}")
 
     if args.command == "parse":
+        logger.debug(f"CLI parse target path: {args.file_path}")
         framework = build_framework()
         result = framework.parse_resume(args.file_path)
         print(json.dumps(result.to_dict(), ensure_ascii=True))

@@ -18,6 +18,7 @@ class PDFParser(FileParser):
 
     def validate_path(self, path: Path) -> None:
         """Ensure this parser receives an existing `.pdf` file."""
+        self._logger.debug(f"Validating PDF file path: {path}")
         if path.suffix.lower() != ".pdf":
             self._logger.error(f"PDFParser received unsupported file type: {path.suffix}")
             raise ValueError(f"Unsupported file type for PDFParser: {path.suffix}")
@@ -33,10 +34,12 @@ class PDFParser(FileParser):
         if a specific page is malformed.
         """
         self.validate_path(path)
+        self._logger.debug(f"Starting PDF parse for file: {path.name}")
 
         page_text: list[str] = []
         try:
             with fitz.open(path) as document:
+                self._logger.debug(f"PDF opened with {len(document)} pages: {path.name}")
                 for index, page in enumerate(document):
                     try:
                         text = page.get_text("text").strip()
@@ -45,6 +48,9 @@ class PDFParser(FileParser):
                         mailto_links = self._extract_mailto_links(page)
                         if mailto_links:
                             page_text.extend(mailto_links)
+                            self._logger.debug(
+                                f"Found {len(mailto_links)} mailto links on page {index + 1}"
+                            )
                     except Exception as exc:
                         self._logger.warning(
                             f"Failed to read page {index + 1} from {path.name}: {exc}"
@@ -52,6 +58,8 @@ class PDFParser(FileParser):
             parsed = "\n".join(page_text).strip()
             if not parsed:
                 self._logger.warning(f"No text extracted from PDF: {path.name}")
+            else:
+                self._logger.debug(f"Extracted {len(parsed)} characters from PDF: {path.name}")
             return parsed
         except Exception as exc:
             self._logger.exception(f"Failed to parse PDF file {path}: {exc}")

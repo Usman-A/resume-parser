@@ -1,5 +1,7 @@
+from collections.abc import Mapping
 from pathlib import Path
 from subprocess import CompletedProcess
+from types import SimpleNamespace
 
 import pytest
 
@@ -27,6 +29,9 @@ class FakeLogger:
         """Record exception messages."""
         self.exception_messages.append(message)
 
+    def debug(self, _message: str) -> None:
+        """Ignore debug messages in tests."""
+
 
 class FakeParagraph:
     """Fake DOCX paragraph that can return text or raise on access."""
@@ -46,9 +51,23 @@ class FakeParagraph:
 class FakeDocument:
     """Fake document object returned by python-docx."""
 
-    def __init__(self, paragraphs: list[FakeParagraph]) -> None:
-        """Store fake paragraphs."""
+    def __init__(
+        self,
+        paragraphs: list[FakeParagraph],
+        rels: Mapping[str, object] | None = None,
+    ) -> None:
+        """Store fake paragraphs and relationship map."""
         self.paragraphs = paragraphs
+        self.part = SimpleNamespace(rels=dict(rels or {}))
+
+
+class FakeRelationship:
+    """Fake DOCX relationship object used for hyperlink targets."""
+
+    def __init__(self, reltype: str, target_ref: str) -> None:
+        """Store relationship metadata."""
+        self.reltype = reltype
+        self.target_ref = target_ref
 
 
 def _build_parser_with_fake_logger(
@@ -133,6 +152,35 @@ def test_get_text_doc_uses_antiword_output(
     )
 
     assert parser.get_text(doc_path) == "Legacy doc text"
+
+
+def test_get_text_docx_appends_mailto_links(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Include mailto links from DOCX relationships in parsed output."""
+    parser, _ = _build_parser_with_fake_logger(monkeypatch)
+
+    docx_path = tmp_path / "resume.docx"
+    docx_path.write_bytes(b"docx")
+
+    rels = {
+        "rId1": FakeRelationship(
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+            "mailto:person%40example.com",
+        ),
+        "rId2": FakeRelationship(
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+            "https://example.com",
+        ),
+    }
+    fake_document = FakeDocument([FakeParagraph("Candidate Name")], rels=rels)
+    monkeypatch.setattr(
+        "resume_parser.infrastructure.parsers.word_parser.Document",
+        lambda _path: fake_document,
+    )
+
+    assert parser.get_text(docx_path) == "Candidate Name\nmailto:person@example.com"
 
 
 def test_get_text_doc_raises_when_antiword_missing(

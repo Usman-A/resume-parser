@@ -1,9 +1,15 @@
+import runpy
+import sys
 from io import BytesIO
+from pathlib import Path
 
+import pytest
+from flask import Flask
 from flask.testing import FlaskClient
 
 from resume_parser.domain.exceptions import UnsupportedFileTypeError
 from resume_parser.domain.models import ResumeData
+from resume_parser.entrypoints import api
 from resume_parser.entrypoints.api import create_app
 
 
@@ -141,3 +147,88 @@ def test_parse_endpoint_rejects_unsupported_upload_extension() -> None:
 
     assert response.status_code == 400
     assert response.json == {"error": "Only .pdf, .doc, and .docx files are supported"}
+
+
+def test_parse_endpoint_returns_bad_request_when_tempfile_creation_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Return 400 when upload persistence fails."""
+    app = create_app(framework=FakeFramework())
+    client: FlaskClient = app.test_client()
+
+    def broken_tempfile(*_args: object, **_kwargs: object) -> object:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(
+        "resume_parser.entrypoints.api.tempfile.NamedTemporaryFile",
+        broken_tempfile,
+    )
+
+    response = client.post(
+        "/parse",
+        data={"file": (BytesIO(b"%PDF-1.7"), "resume.pdf")},
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 400
+    assert response.json == {"error": "failed to read uploaded file"}
+
+
+def test_parse_endpoint_handles_tempfile_cleanup_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Still return success if temp file cleanup raises."""
+    app = create_app(framework=FakeFramework())
+    client: FlaskClient = app.test_client()
+
+    def broken_unlink(self: Path, missing_ok: bool = False) -> None:
+        _ = missing_ok
+        raise OSError(f"cannot unlink {self}")
+
+    monkeypatch.setattr(Path, "unlink", broken_unlink)
+
+    response = client.post(
+        "/parse",
+        data={"file": (BytesIO(b"%PDF-1.7"), "resume.pdf")},
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 200
+
+
+def test_main_uses_env_port_and_runs_app(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run API app with port from environment."""
+    called: dict[str, object] = {}
+
+    class FakeLogger:
+        def info(self, message: str) -> None:
+            called["log"] = message
+
+    class FakeApp:
+        def run(self, host: str, port: int) -> None:
+            called["host"] = host
+            called["port"] = port
+
+    monkeypatch.setattr(api, "setup_logging", lambda: None)
+    monkeypatch.setattr(api, "get_logger", lambda *_args, **_kwargs: FakeLogger())
+    monkeypatch.setattr(api, "create_app", lambda: FakeApp())
+    monkeypatch.setenv("PORT", "8123")
+
+    api.main()
+
+    assert called["host"] == "0.0.0.0"
+    assert called["port"] == 8123
+
+
+def test_api_module_main_guard_executes_without_running_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cover module `if __name__ == '__main__'` path safely."""
+
+    def fake_run(self: Flask, host: str, port: int) -> None:
+        _ = (self, host, port)
+
+    monkeypatch.setattr(Flask, "run", fake_run)
+    monkeypatch.setenv("PORT", "8001")
+    monkeypatch.delitem(sys.modules, "resume_parser.entrypoints.api", raising=False)
+    runpy.run_module("resume_parser.entrypoints.api", run_name="__main__")

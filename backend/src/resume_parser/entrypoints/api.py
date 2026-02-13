@@ -30,6 +30,7 @@ def create_app(framework: FrameworkLike | None = None) -> Flask:
     app = Flask(__name__)
     parser_framework = framework or build_framework()
     logger = get_logger(__name__)
+    logger.debug("Flask app created with parser framework dependency")
 
     @app.get("/health")
     def health() -> tuple[dict[str, bool], int]:
@@ -43,12 +44,17 @@ def create_app(framework: FrameworkLike | None = None) -> Flask:
 
         uploaded_file = request.files.get("file")
         if uploaded_file is None:
+            logger.debug("Rejected parse request without multipart file")
             return jsonify({"error": "multipart file upload is required"}), HTTPStatus.BAD_REQUEST
 
         original_name = uploaded_file.filename or ""
         suffix = Path(original_name).suffix.lower()
+        logger.debug(
+            f"Received parse upload: filename='{original_name or '<empty>'}', suffix='{suffix}'"
+        )
         allowed_suffixes = {".pdf", ".doc", ".docx"}
         if suffix not in allowed_suffixes:
+            logger.debug(f"Rejected upload with unsupported suffix: {suffix}")
             return (
                 jsonify({"error": "Only .pdf, .doc, and .docx files are supported"}),
                 HTTPStatus.BAD_REQUEST,
@@ -63,12 +69,14 @@ def create_app(framework: FrameworkLike | None = None) -> Flask:
                 uploaded_file.save(temp_file)
                 temp_path = Path(temp_file.name)
                 file_path = str(temp_path)
+                logger.debug(f"Saved uploaded file to temp path: {file_path}")
         except Exception as exc:
             logger.exception(f"Failed to persist uploaded file: {exc}")
             return jsonify({"error": "failed to read uploaded file"}), HTTPStatus.BAD_REQUEST
 
         try:
             result = parser_framework.parse_resume(file_path)
+            logger.debug("Resume parse completed successfully; returning JSON response")
             return jsonify(result.to_dict()), HTTPStatus.OK
         except FileNotFoundError as exc:
             logger.warning(f"Resume file not found via API: {file_path}")
@@ -83,6 +91,7 @@ def create_app(framework: FrameworkLike | None = None) -> Flask:
             if temp_path is not None:
                 try:
                     temp_path.unlink(missing_ok=True)
+                    logger.debug(f"Cleaned up temp upload file: {temp_path}")
                 except Exception as exc:
                     logger.warning(f"Failed to clean up temp upload file: {exc}")
 

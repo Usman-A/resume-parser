@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -37,3 +38,16 @@ def test_cli_parse_resume_prints_json(
         "skills": ["Python"],
     }
     assert fake_framework.calls == ["/tmp/resume.pdf"]
+
+
+def test_cli_returns_2_for_unsupported_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Return error code for unsupported parser output."""
+
+    class FakeParser:
+        def parse_args(self, _args: object) -> SimpleNamespace:
+            return SimpleNamespace(command="unknown")
+
+    monkeypatch.setattr("resume_parser.entrypoints.cli.setup_logging", lambda: None)
+    monkeypatch.setattr("resume_parser.entrypoints.cli._build_parser", lambda: FakeParser())
+    exit_code = cli.main([])
+    assert exit_code == 2

@@ -20,7 +20,7 @@ def setup_logging() -> None:
     level = "INFO" if not env_name else ("DEBUG" if env_name == "development" else "INFO")
 
     logger.remove()
-    logger.add(sys.stderr, level=level)
+    logger.add(sys.stderr, level=level, backtrace=False, diagnose=False)
 
 
 def get_logger(name: str | None = None) -> "Logger":

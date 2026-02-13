@@ -31,8 +31,10 @@ class DefaultFileParserFactory(FileParserFactory):
         Currently, only PDF and Word (.doc/.docx) files are supported.
         """
         suffix = path.suffix.lower()
+        self._logger.debug(f"Resolving parser for suffix: {suffix}")
         parser = self._parsers.get(suffix)
         if parser is None:
             self._logger.error(f"Unsupported resume extension: {suffix}")
             raise UnsupportedFileTypeError(f"Unsupported resume file type: {suffix}")
+        self._logger.debug(f"Resolved parser: {parser.__class__.__name__}")
         return parser

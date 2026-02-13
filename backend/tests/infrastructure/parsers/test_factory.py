@@ -20,6 +20,9 @@ class FakeLogger:
         """Record error messages."""
         self.error_messages.append(message)
 
+    def debug(self, _message: str) -> None:
+        """Ignore debug messages in tests."""
+
 
 class FakeParser(FileParser):
     """Lightweight parser used to test custom parser maps."""
